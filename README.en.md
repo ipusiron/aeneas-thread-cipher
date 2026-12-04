@@ -157,6 +157,70 @@ Theory also introduces [Collard's research](https://bcs.fltr.ucl.ac.be/FE/08/ste
 The 12 questions in Theory cover character order, unlabelled disks and shifts, secret mappings, the reading end, alternative scripts, two colored threads, and 3D printing, among other questions raised during development.
 Two-thread operation and STL export are not implemented.
 
+## 💡 Extension ideas (not implemented)
+
+These modern proposals are documented in this README for further exploration. They have not been implemented in the app or physically prototyped. They are not ancient practices established by the source, and their novelty has not been comprehensively investigated.
+
+### Connections with locks and knotted cords
+
+Aeneas discusses gate fastenings, cord signals, and separate custody of three dissimilar bolt-pins in [chapters 18–20](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Aeneas_Tacticus/D%2A.html#18), and threaded communication in [31.17–22](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Aeneas_Tacticus/E%2A.html#31.17). This does not establish a direct technological lineage between the disk and locks.
+Comparable uses of cords include [clay seals covering knots on containers](https://www.metmuseum.org/art/collection/search/567747) and [Andean khipu boards with cords passing through holes beside names](https://doi.org/10.25222/larr.1032) (Hyland et al., 2021). Neither demonstrates transmission from Aeneas's disk. The disk passage describes hole order, without prescribing knots as symbols, joined cords, or branching routes.
+
+### Ten extension ideas
+
+| Idea | Arrangement | What to investigate |
+|---|---|---|
+| Stopper and end markers | Different knots mark the start and finish | Prevent accidental withdrawal; untie oversized knots before removal |
+| Joined sections | Connect cords at word or message boundaries | Agree on order and direction; joining alone adds no secrecy |
+| Branching route | Tie subsidiary cords into a web | Define where paths join and how to select a branch |
+| Repeat counts | Mark a repeated letter with a knot count | Read counts before undoing them; compare with auxiliary holes |
+| Check cord | Record a sum of hole numbers for each block | Detect some mistakes; sums miss reordered letters and provide no authentication |
+| Two-disk shares | Record random text and plaintext plus that text separately | Recover the message using both disks |
+| Sealed end | Cover the final knot with a seal | Investigate traces of removal; a visible route may still be readable |
+| Opaque cover | Enclose the route and seal the cover | Compare concealment with evidence of opening |
+| Release-order puzzle | Arrange cords to constrain one another | Test whether the intended release sequence actually works |
+| Cyclic-start exercise | Join the ends and hide the reading start | A known single cycle of L characters has at most 2L readings when only start and direction are unknown |
+
+### Inspecting a seal and cover
+
+A proposed 3D-printed disk could have separate fastening holes, recesses for knots, and a cover with sealing holes.
+Exchange transparent and opaque covers to compare keeping thread in place, hiding its route, and leaving traces of opening.
+A seal does not itself prevent reading an exposed route, and resistance to opening or resealing requires physical experiments.
+Hole size, knot size, friction, and cover gaps need physical adjustment. Photographing the route or rethreading it after reading also means that unthreading alone does not make a message readable only once.
+
+### Reading two disks together
+
+Use the known principle of additive secret sharing: assign A=0 through Z=25, add matching positions, and take the remainder after division by 26 (`mod 26`).
+
+```
+Plaintext: HELLO
+Disk 1:    TCXFJ
+Disk 2:    AGIQX
+```
+
+Disk 1 holds random text R; disk 2 holds `(plaintext + R) mod 26`.
+For the first character, H + T = 7 + 19 = 26, which wraps to A.
+Subtract disk 1 from disk 2, wrapping back into 0–25, to recover the plaintext.
+After unthreading both disks and skipping auxiliary holes:
+
+```
+Disk 2:    XQIGA
+Disk 1:    JFXCT
+Subtract:  OLLEH
+Reverse:   HELLO
+```
+
+Choose every random character independently and uniformly, use the same length as the plaintext, never reuse the random text, and keep the disks separately.
+The randomness must also be independent of the plaintext. Do not add knots or colors that disclose the original message; align the character positions and reading directions on both disks.
+Under these assumptions, at a fixed length, either share alone reveals no plaintext content mathematically. Length remains visible, authentication is absent, and this result does not certify the security of a physical construction.
+
+### Following a branching web with a control cord
+
+Give junction exits numbers and use a separate control cord to specify choices such as `2 → 1 → 3`.
+Define the start, direction, exit numbering, and stopping rule, including dead ends and revisits. Mere crossings remain separate; only designated junctions permit changing cords.
+Define the reading route separately from the physical order of undoing knots and removing cords. A branching web does not automatically preserve the original disk's reverse-order unthreading property.
+This connects ropework with graph traversal, but possible routes may be enumerable. Treat it as a puzzle proposal requiring a physical trial.
+
 ## 🔒 Data handling and limitations
 
 Message, mapping, and route calculations run in the browser without sending them to external APIs.
