@@ -13,8 +13,10 @@
       return fallback;
     }
   };
+  const requestedLang = new URLSearchParams(window.location.search).get('lang');
+  const initialLang = ['ja', 'en'].includes(requestedLang) ? requestedLang : saved('lang', 'ja');
   const state = {
-    lang: saved('lang', 'ja') === 'en' ? 'en' : 'ja',
+    lang: initialLang === 'en' ? 'en' : 'ja',
     theme: saved('theme', colorQuery.matches ? 'dark' : 'light'),
     labels: saved('labels', 'true') !== 'false',
     animation: true,
