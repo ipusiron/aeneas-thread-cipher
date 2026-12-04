@@ -45,7 +45,10 @@ hub: true
 
 ## 🌐 デモページ
 
-[デモページを開く](https://ipusiron.github.io/aeneas-thread-cipher/) · [GitHubリポジトリー](https://github.com/ipusiron/aeneas-thread-cipher)
+👉 **[https://ipusiron.github.io/aeneas-thread-cipher/](https://ipusiron.github.io/aeneas-thread-cipher/)**
+
+ブラウザーで直接お試しいただけます。
+
 ローカルでは、このフォルダーの[index.html](index.html)をブラウザーで開いて使用できます。
 
 ## 📸 スクリーンショット

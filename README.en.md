@@ -16,7 +16,10 @@ Compare the standard disk, custom mappings, and an added shift to understand whi
 
 ## 🌐 Demo
 
-[Open the demo](https://ipusiron.github.io/aeneas-thread-cipher/) · [GitHub repository](https://github.com/ipusiron/aeneas-thread-cipher)
+👉 **[https://ipusiron.github.io/aeneas-thread-cipher/](https://ipusiron.github.io/aeneas-thread-cipher/)**
+
+Try it directly in your browser.
+
 For local use, open [index.html](index.html) from this folder in your browser.
 
 ## 📸 Screenshots
