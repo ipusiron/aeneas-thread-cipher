@@ -5,8 +5,8 @@ slug: aeneas-thread-cipher
 title: "Aeneas Thread Cipher"
 subtitle_ja: "糸を通し、ほどいて古代の暗号を学ぶ"
 subtitle_en: "Learn an ancient cipher by threading and unthreading a disk"
-description_ja: "文字に対応する穴へ糸を通し、最後からほどくと逆順になる仕組みを体験します。入力整理、補助穴、シフト暗号との組み合わせ、史料と復元の違いを学べます。"
-description_en: "Thread character holes and see why unthreading reads a message in reverse. Explore input preparation, auxiliary holes, added shifts, and the distinction between historical sources and reconstructions."
+description_ja: "アイネイアスの暗号円盤で、文字に対応する穴へ糸を通し、最後からほどくと逆順になる仕組みを体験します。入力整理、補助穴、シフト暗号との組み合わせ、史料と復元の違いを学べます。"
+description_en: "Use the Aeneas disk to thread character holes and see why unthreading reads a message in reverse. Explore input preparation, auxiliary holes, added shifts, and the distinction between historical sources and reconstructions."
 category_ja:
   - 古典暗号
   - 符号化
@@ -296,4 +296,4 @@ Chromium、WebKit、Firefoxの3エンジンで、320px、390px、1280pxの表示
 
 プロジェクトの詳細やほかのツールについては、[プロジェクト紹介ページ](https://akademeia.info/?page_id=44607)をご覧ください。
 関連ツールは[ハッキング・ラボ・オンライン](https://hackinglab.online/)でも探せます。
-本ツールのカードは未登録のため、カードでの進捗記録は公開後の案内対象です。
+このツールの進捗は、[ハッキング・ラボ・オンラインのこのツールのカード](https://hackinglab.online/#day132)で付けられます。
