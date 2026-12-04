@@ -267,4 +267,4 @@ The project creates and publishes a range of security-related tools over 100 day
 
 Visit the [project introduction](https://akademeia.info/?page_id=44607) for details and other tools.
 You can also find related tools at [Hacking Lab Online](https://hackinglab.online/?lang=en).
-This tool's card has not been registered yet; progress tracking on its card will be introduced after publication.
+You can mark your progress with this tool on [its card at Hacking Lab Online](https://hackinglab.online/?lang=en#day132).
