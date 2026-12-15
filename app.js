@@ -37,12 +37,12 @@
     draftMode: 'latin',
     swapA: 0,
     swapB: 1,
-    draftError: '',
+    draftError: null,
     importJson: '',
     intake: '',
     intakeStage: 'plain',
-    intakeError: '',
-    message: '',
+    intakeError: null,
+    message: null,
     copyFallback: null,
     copyRevision: 0,
     received: null,
@@ -56,10 +56,13 @@
     lastTime = null,
     renderer = null;
   const t = (ja, en) => (state.lang === 'ja' ? ja : en);
+  // Status messages survive re-renders, including language changes.
+  const notice = (ja, en) => ({ ja, en });
   function errorText(e) {
     const messages = {
       'unregistered-letter':
         'この文字に対応する穴がありません。入力を直すか、カスタム円盤に登録してください。',
+      'latin-required': '先に円盤を英字26字へ変更してください。',
       'empty-message': '糸に記録する文字がありません。',
       'message-limit': '整理後の文は100文字以下にしてください。',
       'input-limit': '入力が長すぎます。文を短くしてください。',
@@ -204,14 +207,14 @@
       plain: null,
     };
   }
-  function clearCopy() {
+  function clearFeedback() {
+    state.message = null;
     state.copyFallback = null;
     state.copyRevision++;
   }
   function updateInput(advanced = false) {
     stop(true);
-    clearCopy();
-    state.message = '';
+    clearFeedback();
     if (advanced) {
       state.received = null;
       state.advancedNormalized = C.normalizeInput(state.advancedRaw, state.disk);
@@ -224,23 +227,33 @@
             )
           : null;
     } else {
+      clearDraftError('message-input');
       state.normalized = C.normalizeInput(state.raw, state.disk);
       state.encoder = state.normalized.ok ? player(state.normalized.tokens, state.disk) : null;
     }
   }
+  function applyDisk(disk) {
+    state.disk = disk;
+    state.draft = null;
+    state.draftError = null;
+    state.intakeError = null;
+    state.selected = -2;
+    updateInput();
+    updateInput(true);
+  }
   function changeKey(value) {
     state.key = Number(value);
     stop();
-    clearCopy();
+    clearFeedback();
     if (state.received) {
       if (state.received.stage === 'ordered') {
         state.received.plain = null;
-        state.message = t(
+        state.message = notice(
           '受け取った文字列は保持しています。新しい鍵でシフトを戻してください。',
           'The received text is unchanged. Undo its shift with the new key.',
         );
       } else
-        state.message = t(
+        state.message = notice(
           '受け取った平文は処理済みのため、鍵を変えても変更しません。',
           'The received plaintext is already complete and is unchanged by this key.',
         );
@@ -249,13 +262,13 @@
       (state.advanced.kind === 'unthread' || state.source === 'cipher')
     ) {
       state.advanced.plain = null;
-      state.message = t(
+      state.message = notice(
         '記録した文字列と現在の手順を保持し、逆シフトに使う鍵を変更しました。',
         'The recorded text and current step are unchanged. The key for undoing the shift has changed.',
       );
     } else {
       updateInput(true);
-      state.message = t(
+      state.message = notice(
         '新しい鍵でシフトし直しました。糸を通す手順は最初から始めます。',
         'The text has been shifted with the new key. Threading starts again from the beginning.',
       );
@@ -285,9 +298,8 @@
   }
   function changeTab(tab) {
     stop();
-    clearCopy();
+    clearFeedback();
     state.tab = tab;
-    state.message = '';
     render();
   }
   function applyCompletedDisk() {
@@ -311,7 +323,7 @@
     destination.scrollIntoView({ block: 'start' });
   }
   function commit(x) {
-    clearCopy();
+    clearFeedback();
     x.count = x.transition.to;
     x.transition = null;
     x.reversed = null;
@@ -331,8 +343,7 @@
     const x = active();
     if (!x) return;
     stop();
-    clearCopy();
-    state.message = '';
+    clearFeedback();
     state.playing = autoplay;
     if (!x.transition) {
       const delta = (x.kind === 'thread' ? 1 : -1) * direction;
@@ -390,8 +401,7 @@
     const x = active();
     if (!x) return;
     stop(true);
-    clearCopy();
-    state.message = '';
+    clearFeedback();
     x.count = x.kind === 'thread' ? (end ? x.route.length : 0) : end ? 0 : x.route.length;
     x.reversed = null;
     x.plain = null;
@@ -500,12 +510,14 @@
         : null,
     );
   }
-  async function copy(tokens, label) {
-    clearCopy();
+  async function copy(tokens, labelJa, labelEn) {
+    const hadFeedback = state.message || state.copyFallback;
+    clearFeedback();
+    if (hadFeedback) render();
     const revision = state.copyRevision;
     const joined = Array.isArray(tokens) ? C.safeJoin(tokens) : { ok: true, text: tokens };
     if (!joined.ok) {
-      state.message = t(
+      state.message = notice(
         '文字の境界を保持できないためコピーできません。',
         'Cannot copy without changing character boundaries.',
       );
@@ -515,10 +527,10 @@
     try {
       await navigator.clipboard.writeText(joined.text);
       if (revision !== state.copyRevision) return;
-      state.message = t(`${label}をコピーしました。`, `${label} copied.`);
+      state.message = notice(`${labelJa}をコピーしました。`, `${labelEn} copied.`);
     } catch {
       if (revision !== state.copyRevision) return;
-      state.message = t(
+      state.message = notice(
         'コピーできませんでした。下の文字列を選択し、手動でコピーしてください。',
         'Copy was unavailable. Select the text below and copy it manually.',
       );
@@ -660,12 +672,7 @@
           editor.scrollIntoView({ block: 'start' });
           return;
         }
-        stop(true);
-        state.disk = C.createDisk(value);
-        state.draft = null;
-        state.selected = -2;
-        updateInput();
-        updateInput(true);
+        applyDisk(C.createDisk(value));
         render();
       },
     );
@@ -827,7 +834,7 @@
               { class: 'button-row' },
               btn(
                 t('入力整理後の文字列をコピー', 'Copy prepared text'),
-                () => copy(n.tokens, t('文字列', 'Text')),
+                () => copy(n.tokens, '文字列', 'Text'),
                 'copy-prepared',
                 !C.safeJoin(n.tokens).ok,
               ),
@@ -986,7 +993,7 @@
               btn(
                 t('文字順を戻す', 'Restore text order'),
                 () => {
-                  clearCopy();
+                  clearFeedback();
                   x.reversed = C.reverseTokens(collected);
                   render();
                   document.getElementById('restored').scrollIntoView({ block: 'nearest' });
@@ -997,7 +1004,7 @@
               ),
               btn(
                 t('中間文字列をコピー', 'Copy intermediate text'),
-                () => copy(collected, t('中間文字列', 'Intermediate text')),
+                () => copy(collected, '中間文字列', 'Intermediate text'),
                 'copy-collected',
                 !done || busy || !C.safeJoin(collected).ok,
               ),
@@ -1019,7 +1026,7 @@
                   btn(
                     t(`−${state.key}でシフトを戻す`, `Undo shift by ${state.key}`),
                     () => {
-                      clearCopy();
+                      clearFeedback();
                       x.plain = C.shiftTokens(x.reversed, -state.key);
                       render();
                       document.getElementById('plaintext').scrollIntoView({ block: 'nearest' });
@@ -1033,7 +1040,7 @@
                     { class: 'button-row' },
                     btn(
                       t('シフト暗号文をコピー', 'Copy shifted text'),
-                      () => copy(x.reversed, t('シフト暗号文', 'Shifted text')),
+                      () => copy(x.reversed, 'シフト暗号文', 'Shifted text'),
                       'copy-shifted',
                     ),
                     link(
@@ -1064,7 +1071,7 @@
             t('この円盤をほどく', 'Unthread this disk'),
             () => {
               stop(true);
-              clearCopy();
+              clearFeedback();
               state.advanced = player(x.tokens, x.disk, 'unthread');
               render();
             },
@@ -1188,12 +1195,34 @@
   }
   function draftChange(disk) {
     stop();
-    clearCopy();
+    clearFeedback();
     state.draft = disk;
-    state.draftError = '';
+    state.draftError = null;
     render();
   }
-  function showDraftError() {
+  function clearDraftError(field) {
+    if (state.draftError?.field !== field) return;
+    state.draftError = null;
+    // Keep the live text area and its selection intact while typing.
+    document.getElementById('draft-error')?.remove();
+  }
+  function draftErrorText({ missing, errors }) {
+    if (!missing) return [...new Set(errors.map(errorText))].join(' / ');
+    return (
+      t(
+        '入力中の文字が新しい集合にありません：',
+        'Current message contains characters missing from the new set: ',
+      ) +
+      missing.join(t('・', ', ')) +
+      t(
+        '。暗号化タブの入力文を先に変更してから、もう一度適用してください。',
+        '. Edit the message in Encrypt first, then apply this layout again.',
+      )
+    );
+  }
+  function showDraftError(issue) {
+    clearFeedback();
+    state.draftError = issue;
     render();
     const error = document.getElementById('draft-error');
     error?.focus({ preventScroll: true });
@@ -1207,6 +1236,7 @@
       rows: 4,
       oninput: (e) => {
         state.importJson = e.target.value;
+        clearDraftError('mapping-json');
       },
     });
     json.value = state.importJson;
@@ -1215,6 +1245,7 @@
       rows: 3,
       oninput: (e) => {
         state.draftCustom = e.target.value;
+        clearDraftError('custom-letters');
       },
     });
     custom.value = state.draftCustom;
@@ -1252,8 +1283,7 @@
             try {
               draftChange(C.createDisk('custom', state.draftCustom.split(/\r?\n/)));
             } catch (e) {
-              state.draftError = [...new Set((e.errors || [e]).map(errorText))].join(' / ');
-              showDraftError();
+              showDraftError({ field: 'custom-letters', errors: e.errors || [e] });
             }
           },
           'build-custom',
@@ -1262,7 +1292,7 @@
           ? node(
               'p',
               { id: 'draft-error', class: 'error', role: 'alert', tabindex: '-1' },
-              state.draftError,
+              draftErrorText(state.draftError),
             )
           : null,
         p(
@@ -1315,7 +1345,7 @@
               const same = order.every((s, i) => s === state.draft.order[i]);
               draftChange(C.createDisk(state.draft.mode, state.draft.symbols, order));
               if (same) {
-                state.message = t(
+                state.message = notice(
                   '混ぜた結果は元の順と同じでした。',
                   'The shuffled order happened to be unchanged.',
                 );
@@ -1351,26 +1381,11 @@
                 ),
               ];
               if (missing.length) {
-                state.draftError =
-                  t(
-                    '入力中の文字が新しい集合にありません：',
-                    'Current message contains characters missing from the new set: ',
-                  ) +
-                  missing.join('・') +
-                  t(
-                    '。暗号化タブの入力文を先に変更してから、もう一度適用してください。',
-                    '. Edit the message in Encrypt first, then apply this layout again.',
-                  );
-                showDraftError();
+                showDraftError({ field: 'message-input', missing });
                 return;
               }
-              stop(true);
-              state.disk = cloneDisk(state.draft);
-              state.draft = null;
-              state.selected = -2;
-              updateInput();
-              updateInput(true);
-              state.message = t(
+              applyDisk(cloneDisk(state.draft));
+              state.message = notice(
                 '配置を適用しました。入力した文は保持しています。',
                 'Layout applied. Input text was kept.',
               );
@@ -1384,7 +1399,7 @@
             t('編集を取り消す', 'Cancel edit'),
             () => {
               state.draft = null;
-              state.draftError = '';
+              state.draftError = null;
               render();
             },
             'cancel-layout',
@@ -1393,7 +1408,7 @@
         ),
         btn(
           t('適用済みの配列をコピー', 'Copy applied mapping'),
-          () => copy(C.exportMapping(state.disk), t('配列', 'Mapping')),
+          () => copy(C.exportMapping(state.disk), '配列', 'Mapping'),
           'copy-mapping',
           !!state.draft,
         ),
@@ -1412,10 +1427,7 @@
           () => {
             const r = C.importMapping(state.importJson);
             if (r.ok) draftChange(r.disk);
-            else {
-              state.draftError = [...new Set(r.errors.map(errorText))].join(' / ');
-              showDraftError();
-            }
+            else showDraftError({ field: 'mapping-json', errors: r.errors });
           },
           'load-mapping',
         ),
@@ -1435,7 +1447,8 @@
       rows: 2,
       oninput: (e) => {
         state.intake = e.target.value;
-        state.intakeError = '';
+        state.intakeError = null;
+        document.getElementById('intake-error')?.remove();
         updateIntakePreview();
       },
     });
@@ -1478,23 +1491,20 @@
       btn(
         t('この文字列を使う', 'Use this text'),
         () => {
+          clearFeedback();
           const result = C.normalizeInput(state.intake, C.createDisk('latin'));
           if (!result.ok) {
-            state.intakeError = result.errors.map(errorText).join(' / ');
+            state.intakeError = result.errors;
             render();
             return;
           }
           if (state.disk.mode !== 'latin') {
-            state.intakeError = t(
-              '先に円盤を英字26字へ変更してください。',
-              'Change the disk to Latin 26 first.',
-            );
+            state.intakeError = [{ code: 'latin-required', message: 'Change the disk to Latin 26 first.' }];
             render();
             return;
           }
           stop(true);
-          clearCopy();
-          state.intakeError = '';
+          state.intakeError = null;
           if (state.intakeStage === 'plain' || state.intakeStage === 'cipher') {
             state.advancedRaw = state.intake;
             state.source = state.intakeStage;
@@ -1507,7 +1517,7 @@
               plain: state.intakeStage === 'restored' ? result.tokens : null,
             };
           }
-          state.message = t(
+          state.message = notice(
             '文字列を取り込みました。同じ処理を重ねません。',
             'Text imported without repeating completed transformations.',
           );
@@ -1517,7 +1527,13 @@
         false,
         true,
       ),
-      state.intakeError ? p(state.intakeError, 'error') : null,
+      state.intakeError
+        ? node(
+            'p',
+            { id: 'intake-error', class: 'error', role: 'alert' },
+            state.intakeError.map(errorText).join(' / '),
+          )
+        : null,
     ]);
   }
   function updateIntakePreview() {
@@ -1593,7 +1609,7 @@
         t('完成例HELLOを読み込む', 'Load completed HELLO example'),
         () => {
           stop(true);
-          clearCopy();
+          clearFeedback();
           state.decoder = player(['H', 'E', 'L', 'L', 'O'], C.createDisk('latin'), 'unthread');
           render();
         },
@@ -1689,10 +1705,7 @@
               btn(
                 t('英字26字へ変更', 'Switch to Latin 26'),
                 () => {
-                  state.disk = C.createDisk('latin');
-                  state.draft = null;
-                  updateInput();
-                  updateInput(true);
+                  applyDisk(C.createDisk('latin'));
                   render();
                 },
                 'switch-latin',
@@ -1718,7 +1731,7 @@
             ? btn(
                 t(`−${state.key}でシフトを戻す`, `Undo shift by ${state.key}`),
                 () => {
-                  clearCopy();
+                  clearFeedback();
                   state.received.plain = C.shiftTokens(state.received.tokens, -state.key);
                   render();
                 },
@@ -1809,7 +1822,7 @@
           { id: 'tabpanel', role: 'tabpanel', 'aria-labelledby': `tab-${state.tab}` },
           main,
         ),
-        node('div', { class: 'status', role: 'status', id: 'status' }, state.message),
+        node('div', { class: 'status', role: 'status', id: 'status' }, state.message?.[state.lang]),
         state.copyFallback
           ? field(
               t('手動コピー用', 'Text for manual copy'),
