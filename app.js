@@ -356,6 +356,18 @@
       x.transition = { from: x.count, to: target, progress: 0 };
       x.reversed = null;
       x.plain = null;
+    } else {
+      // Paused partway through a step: going the other way undoes the
+      // part already moved (back to where the step started).
+      const sign = x.transition.to > x.transition.from ? 1 : -1;
+      x.transition.rewind = sign !== (x.kind === 'thread' ? 1 : -1) * direction;
+    }
+    if (x.transition.rewind && (reduced() || x.transition.progress <= 0)) {
+      x.transition = null;
+      state.playing = false;
+      render();
+      showPlayback();
+      return;
     }
     if (reduced() && !autoplay) {
       commit(x);
@@ -371,12 +383,24 @@
   function tick(time) {
     const x = active();
     if (!x || !x.transition) return;
-    if (lastTime !== null)
-      x.transition.progress = Math.min(
-        1,
-        x.transition.progress + (Math.min(100, time - lastTime) * state.speed) / 1000,
-      );
+    const dt = lastTime === null ? 0 : (Math.min(100, time - lastTime) * state.speed) / 1000;
     lastTime = time;
+    if (x.transition.rewind) {
+      x.transition.progress = Math.max(0, x.transition.progress - dt);
+      if (x.transition.progress <= 0) {
+        x.transition = null;
+        state.playing = false;
+        state.running = false;
+        lastTime = null;
+        raf = 0;
+        render();
+      } else {
+        draw();
+        raf = requestAnimationFrame(tick);
+      }
+      return;
+    }
+    x.transition.progress = Math.min(1, x.transition.progress + dt);
     if (x.transition.progress >= 1) {
       commit(x);
       const more = x.kind === 'thread' ? x.count < x.route.length : x.count > 0;
@@ -463,7 +487,9 @@
           '補助穴から糸を引き戻します。文字は増えません。',
           'Retracting from the auxiliary hole. No letter is added.',
         );
-      phase.textContent = x.transition
+      phase.textContent = x.transition?.rewind
+        ? t('この1手を、動かし始めた位置へ戻しています。', 'Undoing this step, back to where it started.')
+        : x.transition
         ? reduced()
           ? t('1手ずつ表示を更新します。', 'Updating one step at a time.')
           : labels[frame.phase] || t('糸を動かしています。', 'Moving the thread.')
@@ -483,7 +509,9 @@
           'Check the input. Previous steps cannot be played.',
         ),
       ),
-      n.errors.map((e) => p(`${e.token ? `「${e.token}」 ` : ''}${errorText(e)}`)),
+      n.errors.map((e) =>
+        p(`${e.token ? t(`「${e.token}」 `, `“${e.token}” `) : ''}${errorText(e)}`),
+      ),
     );
   }
   function tokensResult(title, tokens, id) {
@@ -847,12 +875,16 @@
         : null,
     );
   }
-  function nextText(x) {
-    const i = x.transition
+  // The step being moved or the next one to move: unthreading removes count - 1.
+  function currentStepIndex(x) {
+    return x.transition
       ? Math.min(x.transition.from, x.transition.to)
       : x.kind === 'thread'
         ? x.count
         : x.count - 1;
+  }
+  function nextText(x) {
+    const i = currentStepIndex(x);
     const threading = x.transition ? x.transition.to > x.transition.from : x.kind === 'thread';
     const step = x.route[i];
     if (!step) return t('手順が完了しました。', 'All steps complete.');
@@ -959,8 +991,9 @@
       node(
         'div',
         { class: 'button-row' },
-        btn(t('1手戻る', 'Back one'), () => startMove(-1), 'step-back', start || busy),
-        btn(t('1手進む', 'Next step'), () => startMove(1), 'step-next', done || busy, true),
+        // Paused partway through a step, both work: back undoes that step, next finishes it.
+        btn(t('1手戻る', 'Back one'), () => startMove(-1), 'step-back', state.running || (start && !busy)),
+        btn(t('1手進む', 'Next step'), () => startMove(1), 'step-next', state.running || (done && !busy), true),
         btn(
           state.running
             ? t('一時停止', 'Pause')
@@ -1146,7 +1179,9 @@
           x.route.map((s, i) =>
             node(
               'li',
-              { class: (i < x.count ? 'done ' : '') + (i === x.count ? 'active' : '') },
+              {
+                class: (i < x.count ? 'done ' : '') + (i === currentStepIndex(x) ? 'active' : ''),
+              },
               `${i + 1}. ${s.holeId === -1 ? t('補助', 'Aux') : s.symbol}`,
             ),
           ),
@@ -1373,11 +1408,14 @@
             t('この配置を使う', 'Apply this layout'),
             () => {
               if (!state.draft) return;
+              // Input rules depend on the disk mode (e.g. Latin uppercases), so
+              // check the current message with the draft's own rules.
+              const next = state.normalized?.ok ? C.normalizeInput(state.raw, state.draft) : null;
               const missing = [
                 ...new Set(
-                  (state.normalized?.ok ? state.normalized.tokens : []).filter(
-                    (s) => !state.draft.symbols.includes(s),
-                  ),
+                  (next?.errors || [])
+                    .filter((e) => e.code === 'unregistered-letter')
+                    .map((e) => e.converted),
                 ),
               ];
               if (missing.length) {

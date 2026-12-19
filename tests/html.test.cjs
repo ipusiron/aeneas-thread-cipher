@@ -68,8 +68,12 @@ function advancedPage(writeText) {
     }
     focus() {}
     scrollIntoView() {}
+    getBoundingClientRect() {
+      return { top: 0, bottom: 0 };
+    }
   }
   const app = new Element();
+  const frames = [];
   const get = (id) => (id === 'app' ? app : app.find(id));
   const noop = () => {};
   const document = {
@@ -84,7 +88,7 @@ function advancedPage(writeText) {
     window: {
       location: { search: '?lang=en' },
       AeneasCore: require('../core.js'),
-      AeneasDisk: { create: () => ({ draw: noop }) },
+      AeneasDisk: { create: () => ({ draw: () => ({ phase: 'approach' }) }) },
       scrollTo: noop,
       addEventListener: noop,
     },
@@ -94,8 +98,10 @@ function advancedPage(writeText) {
     URLSearchParams,
     matchMedia: () => ({ addEventListener: noop }),
     cancelAnimationFrame: noop,
+    requestAnimationFrame: (f) => frames.push(f),
     scrollX: 0,
     scrollY: 0,
+    innerHeight: 800,
   });
   const click = (id) => get(id).events.click();
   const input = (id, value) => {
@@ -105,7 +111,14 @@ function advancedPage(writeText) {
   };
   const text = (id) => get(id).children.map((c) => c.textContent).join('');
   click('tab-advanced');
-  return { get, click, input, text };
+  // Run the queued animation frames, time ms apart.
+  let now = 0;
+  const run = (time) => {
+    now += time;
+    const queued = frames.splice(0);
+    for (const f of queued) f(now);
+  };
+  return { get, click, input, text, run };
 }
 
 test('a rejected layout can be applied after correcting the original message', () => {
@@ -166,4 +179,80 @@ test('copy retry clears old manual text and uses the current language on complet
   assert.equal(text('status'), '文字列をコピーしました。');
   click('language');
   assert.equal(text('status'), 'Text copied.');
+});
+
+test('a layout whose input rules reject the current message is not applied', () => {
+  const { get, click, input, text } = advancedPage();
+  click('tab-encrypt');
+  input('message-input', 'hello');
+  click('tab-advanced');
+  input('custom-letters', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').join('\n'));
+  click('build-custom');
+  click('apply-layout');
+  assert.match(text('draft-error'), /missing.*h, e, l, o/);
+  assert.doesNotMatch(text('status'), /Layout applied/);
+  click('tab-encrypt');
+  assert.equal(get('preset').value, 'latin');
+});
+
+test('the step list highlights the next step to remove while unthreading', () => {
+  const { get, click } = advancedPage();
+  const active = () =>
+    get('all-steps')
+      .children.find((c) => c.className === 'route-list')
+      .children.map((li, i) => (/active/.test(li.className) ? i : -1))
+      .filter((i) => i >= 0);
+  click('tab-decrypt');
+  // The completed HELLO disk has six steps; the free end leaves hole 6 first.
+  assert.deepEqual(active(), [5]);
+  click('tab-encrypt');
+  assert.deepEqual(active(), [0]);
+});
+
+test('input errors quote the character for the selected language', () => {
+  const { get, click, input } = advancedPage();
+  const alert = (n) => (n.role === 'alert' ? n : n.children.map(alert).find(Boolean));
+  const message = () =>
+    alert(get('tabpanel'))
+      .children.map((c) => c.children.map((x) => x.textContent).join(''))
+      .join('|');
+  click('tab-encrypt');
+  input('message-input', '\u00e9');
+  assert.match(message(), /\u201c\u00e9\u201d/);
+  click('language');
+  assert.match(message(), /\u300c\u00e9\u300d/);
+});
+
+test('paused partway through a step, back undoes that step and next finishes it', () => {
+  for (const tab of ['tab-encrypt', 'tab-decrypt']) {
+    const { get, click, run, text } = advancedPage();
+    click(tab);
+    const progress = () => Number(get('disk').dataset.progress);
+    const count = () => Number(get('disk').dataset.count);
+    const start = count();
+    click('play');
+    run(0);
+    run(100);
+    run(100);
+    click('play'); // pause
+    assert.ok(progress() > 0 && progress() < 1, tab);
+    assert.equal(get('play').disabled, false);
+    assert.equal(get('step-back').disabled, false, tab);
+    assert.equal(get('step-next').disabled, false, tab);
+    // Back: the thread returns to where the step started, and no step is counted.
+    click('step-back');
+    for (let i = 0; i < 40 && progress() > 0; i++) run(100);
+    assert.equal(progress(), 0, tab);
+    assert.equal(count(), start, tab);
+    assert.equal(get('step-back').disabled, true, tab);
+    // Next, paused partway: the step finishes and stops there.
+    click('play');
+    run(0);
+    run(100);
+    click('play');
+    click('step-next');
+    for (let i = 0; i < 40 && progress() > 0; i++) run(100);
+    assert.equal(Math.abs(count() - start), 1, tab);
+    assert.equal(text('play'), 'Play', tab);
+  }
 });
